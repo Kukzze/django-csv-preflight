@@ -70,7 +70,7 @@ Line 5: Duplicate value in student_id (first seen on line 2)
 Line 5: Invalid value in language: Value 'xx' is not a valid choice.
 ```
 
-Each column is checked against the field with the same name: its type, maximum length, choices, validators, and `unique=True`. A column can be left out if its field allows blanks or has a default. Use `--required` and `--unique` for anything the model does not cover.
+Each column is checked against the field with the same name: its type, maximum length, choices, validators, and `unique=True`. A column can be left out if its field allows blanks or has a default. Use `--required`, `--unique` and `--unique-together` for anything the model does not cover.
 
 Foreign keys, rules across several fields, and columns that match no field are not checked. The command itself does not query the database. Django writes the "Invalid value" messages and some of them repeat the value from the file, so treat the output like the data itself.
 
@@ -81,11 +81,26 @@ Foreign keys, rules across several fields, and columns that match no field are n
 | Headers | Reports duplicate headers and missing columns referenced by your rules. |
 | Required values | `--required name` rejects blank or whitespace-only names. |
 | Unique values | `--unique student_id` reports duplicates within the file. It skips blanks, so use `--required student_id` if blanks should fail too. |
+| Unique together | `--unique-together student_id date` reports rows that repeat both values. It skips a row if one of them is blank. |
 | Row shape | Reports rows with too few or too many fields. |
 
 Repeat `--required` and `--unique` to check more than one column. Values are trimmed before comparison, and matching is case-sensitive.
 
 **Exit codes:** `0` valid · `1` validation issues · `2` file, encoding, or command-line error.
+
+### Check columns together
+
+`--unique` looks at one column at a time. Use `--unique-together` when only the combination has to be unique. In [examples/marks.csv](examples/marks.csv) a student can have many marks, but only one per day:
+
+```bash
+python3 -m csvpreflight.cli examples/marks.csv --unique-together student_id date
+```
+
+```text
+Line 5: Duplicate values in student_id, date (first seen on line 2)
+```
+
+Put the file before the option, otherwise it counts as another column. Repeat the option to check more than one group.
 
 ## Contributing
 

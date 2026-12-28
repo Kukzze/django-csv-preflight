@@ -7,12 +7,23 @@ from pathlib import Path
 from .core import validate
 
 
+class ColumnGroup(argparse.Action):
+    """Append a group of two or more columns to the list."""
+
+    def __call__(self, parser, namespace, columns, option_string=None):
+        if len(columns) < 2 or len(set(columns)) < len(columns):
+            raise argparse.ArgumentError(self, "expected two or more different columns")
+        setattr(namespace, self.dest, [*getattr(namespace, self.dest), columns])
+
+
 def add_arguments(parser):
     parser.add_argument("path", type=Path, help="UTF-8 CSV to check")
     parser.add_argument("--required", action="append", default=[], metavar="COLUMN",
                         help="Report blank values in this column. Repeat for more columns.")
     parser.add_argument("--unique", action="append", default=[], metavar="COLUMN",
                         help="Report duplicate values in this column. Repeat for more columns.")
+    parser.add_argument("--unique-together", nargs="+", action=ColumnGroup, default=[], metavar="COLUMN",
+                        help="Report rows that repeat the values of two or more columns. Put the path first.")
 
 
 def check(path, **rules):
@@ -30,7 +41,7 @@ def main(argv=None):
     add_arguments(parser)
     args = parser.parse_args(argv)
     try:
-        issues = check(args.path, required=args.required, unique=args.unique)
+        issues = check(args.path, required=args.required, unique=args.unique, unique_together=args.unique_together)
     except (OSError, UnicodeError) as exc:
         print(f"Could not read CSV: {exc}", file=sys.stderr)
         return 2

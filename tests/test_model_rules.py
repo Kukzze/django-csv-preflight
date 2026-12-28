@@ -112,6 +112,8 @@ class ModelRulesTests(unittest.TestCase):
         self.assertEqual(lines, ["Line 1: Missing column: city"])
         _, lines = self.run_command(VALID_ROW | {"email": ""}, required=["email"])
         self.assertEqual(lines, ["Line 2: Required value is blank: email"])
+        _, lines = self.run_command(VALID_ROW, VALID_ROW | {"student_id": "S02"}, unique_together=[["name", "joined"]])
+        self.assertEqual(lines, ["Line 3: Duplicate values in name, joined (first seen on line 2)"])
 
     def test_field_with_database_default_is_optional(self):
         import django

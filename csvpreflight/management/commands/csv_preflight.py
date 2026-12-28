@@ -23,6 +23,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         rules = rules_from_model(get_model(options["model"])) if options["model"] else {}
         rules["required"] = [*options["required"], *rules.get("required", [])]
+        rules["unique_together"] = options["unique_together"]
         try:
             issues = check(options["path"], unique=options["unique"], **rules)
         except (OSError, UnicodeError) as exc:
