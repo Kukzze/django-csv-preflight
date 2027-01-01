@@ -12,15 +12,19 @@ class Issue:
         return f"Line {self.line}: {self.message}"
 
 
-def validate(stream, *, required=(), unique=(), unique_if_present=(), checks=None, normalize=None):
+def validate(stream, *, required=(), unique=(), unique_together=(), unique_if_present=(), checks=None,
+             normalize=None):
     """Return issues with physical start-line numbers. Column names are case-sensitive.
 
     Columns in ``required`` and ``unique`` must be in the file. ``unique_if_present`` and
     ``checks`` skip columns that are not. ``checks`` maps a column to a function that takes
     a trimmed value, never a blank one, and returns a list of error messages.
+    ``unique_together`` is a list of column groups. Their columns must be in the file too.
     """
     required = tuple(dict.fromkeys(required))
     unique = tuple(dict.fromkeys(unique))
+    # The order of the columns makes no difference, so "a b" and "b a" are one group.
+    unique_together = {frozenset(columns): tuple(columns) for columns in unique_together}.values()
     reader = csv.reader(stream, strict=True)
     issues = []
     line = 1
@@ -46,7 +50,7 @@ def validate(stream, *, required=(), unique=(), unique_if_present=(), checks=Non
                 for column in dict.fromkeys(header)
                 if column in duplicate_columns
             ]
-        for column in sorted(set(required + unique) - set(header)):
+        for column in sorted(set(required + unique).union(*unique_together) - set(header)):
             issues.append(Issue(1, f"Missing column: {column}"))
         if issues:
             return issues
@@ -54,6 +58,7 @@ def validate(stream, *, required=(), unique=(), unique_if_present=(), checks=Non
         unique = tuple(dict.fromkeys([*unique, *(column for column in unique_if_present if column in lookup)]))
         checks = {column: check for column, check in (checks or {}).items() if column in lookup}
         seen = {column: {} for column in unique}
+        seen_together = {columns: {} for columns in unique_together}
 
         while True:
             line = reader.line_num + 1
@@ -76,6 +81,14 @@ def validate(stream, *, required=(), unique=(), unique_if_present=(), checks=Non
                 previous = seen[column].setdefault(key, line)
                 if previous != line:
                     issues.append(Issue(line, f"Duplicate value in {column} (first seen on line {previous})"))
+            for columns in unique_together:
+                values = tuple(row[lookup[column]].strip() for column in columns)
+                if not all(values):
+                    continue
+                previous = seen_together[columns].setdefault(values, line)
+                if previous != line:
+                    names = ", ".join(columns)
+                    issues.append(Issue(line, f"Duplicate values in {names} (first seen on line {previous})"))
             for column, find_errors in checks.items():
                 value = row[lookup[column]].strip()
                 if value:
